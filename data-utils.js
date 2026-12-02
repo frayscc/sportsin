@@ -19,5 +19,20 @@
   return {students,events,registrations};
  }
  function deleteEvent(d,id){return {...d,events:d.events.filter(e=>e.id!==id),registrations:Object.fromEntries(Object.entries(d.registrations).map(([sid,ids])=>[sid,ids.filter(x=>x!==id)]))}}
- const api={validateData,deleteEvent};if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.SportsinData=api;
+ function eventExportRows(d){
+  const collator=new Intl.Collator('zh-CN-u-co-pinyin',{sensitivity:'base',numeric:true});
+  const groups=new Map(d.events.map(e=>[e.id,[]]));
+  for(const student of d.students)for(const id of d.registrations[student.id]||[])groups.get(id)?.push(student);
+  const rosters=d.events.map(e=>groups.get(e.id).sort((a,b)=>(a.gender===b.gender?0:a.gender==='male'?-1:1)||collator.compare(a.name,b.name)));
+  const boys=rosters.map(list=>list.filter(s=>s.gender==='male').length);
+  const rows=[['比赛名称',...d.events.map(e=>e.name)],['比赛类型',...d.events.map(e=>e.type)],['报名人数',...rosters.map(list=>list.length)],['男生人数',...boys],['女生人数',...rosters.map((list,i)=>list.length-boys[i])]];
+  const count=Math.max(1,...rosters.map(list=>list.length));
+  for(let i=0;i<count;i++)rows.push([i===0?'参赛名单':'',...rosters.map(list=>list[i]?.name||'')]);
+  return rows;
+ }
+ function eventExportCSV(d){
+  const cell=value=>{let text=String(value);if(/^[\s\uFEFF]*[=+@-]|^[\t\r\n]/.test(text))text="'"+text;return '"'+text.replace(/"/g,'""')+'"'};
+  return '\uFEFF'+eventExportRows(d).map(row=>row.map(cell).join(',')).join('\r\n');
+ }
+ const api={validateData,deleteEvent,eventExportRows,eventExportCSV};if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.SportsinData=api;
 })(typeof globalThis!=='undefined'?globalThis:this);
