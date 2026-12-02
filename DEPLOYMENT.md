@@ -27,7 +27,7 @@
 
 ## J1900 部署
 
-前提：主机运行64位 Linux，安装 Docker Engine 和 Compose 插件。应用无需独立 MySQL、Redis 或第三方 npm 包。
+前提：主机运行64位 Linux，安装 Docker Engine 和 Compose 插件。应用无需独立 MySQL 或 Redis；PDFKit 与中文字体已包含在镜像内。
 
 把 compose.yaml 和 .env.example 放在同一目录：
 
@@ -129,9 +129,10 @@ docker compose start sportsin
 
 ## 本地开发与验证
 
-使用 Node.js 24 或更新版本，无需安装npm依赖：
+使用 Node.js 24 或更新版本，先安装锁定依赖：
 
 ```sh
+npm ci
 npm run check
 npm test
 npm start

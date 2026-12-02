@@ -17,11 +17,13 @@ test('server authentication, forced password change, sessions, SSE, conflicts, b
  const a=client(),b=client(),editor=client(),anon=client();
  assert.equal((await call(anon,'/healthz')).status,200);
  assert.equal((await call(anon,'/api/state')).status,401);
+ assert.equal((await call(anon,'/api/export.pdf')).status,401);
  assert.equal((await call(a,'/api/login','POST',{username:'admin',password:'admin'},{Origin:'http://evil.test'})).status,403);
  const first=await call(a,'/api/login','POST',{username:'admin',password:'admin'});
  assert.equal(first.status,200);assert.equal(first.data.user.mustChangePassword,true);assert.match(first.headers.get('set-cookie'),/HttpOnly/);assert.match(first.headers.get('set-cookie'),/SameSite=Strict/);
  assert.equal((await call(a,'/api/state')).data.code,'PASSWORD_CHANGE_REQUIRED');
  assert.equal((await call(a,'/api/events')).status,403);
+ assert.equal((await call(a,'/api/export.pdf')).status,403);
  assert.equal((await call(a,'/api/state','PUT',{revision:0,data:{}})).status,403);
  assert.equal((await call(a,'/api/password','POST',{currentPassword:'admin',newPassword:'short'})).status,400);
  const newPassword='Test-only-password-92';
@@ -39,6 +41,7 @@ test('server authentication, forced password change, sessions, SSE, conflicts, b
  const timeout=setTimeout(()=>controller.abort(),5000);
  try{while(!streamed.includes('data: 1'))streamed+=new TextDecoder().decode((await reader.read()).value);assert.match(streamed,/event: revision/)}finally{clearTimeout(timeout);controller.abort();await reader.cancel().catch(()=>{})}
  assert.deepEqual((await call(b,'/api/state')).data.data,data);
+ const report=await fetch(base+'/api/export.pdf',{headers:{Cookie:a.cookie}});assert.equal(report.status,200);assert.equal(report.headers.get('content-type'),'application/pdf');assert.equal(report.headers.get('cache-control'),'no-store');assert.match(report.headers.get('content-disposition'),/attachment/);assert.equal(Buffer.from(await report.arrayBuffer()).subarray(0,5).toString(),'%PDF-');
  const stale=await call(b,'/api/state','PUT',{revision:0,data:{students:[],events:[],registrations:{}}});assert.equal(stale.status,409);assert.equal(stale.data.code,'CONFLICT');
  const invalid=structuredClone(data);invalid.registrations.s1=['missing'];assert.equal((await call(a,'/api/state','PUT',{revision:1,data:invalid})).status,400);assert.equal((await call(a,'/api/state')).data.revision,1);
  const next=structuredClone(data);next.registrations.s2=['e1'];assert.equal((await call(a,'/api/state','PUT',{revision:1,data:next,backup:true})).status,200);assert.deepEqual((await call(a,'/api/backup/previous')).data.data,data);

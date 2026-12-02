@@ -1,5 +1,9 @@
 *
 !package.json
+!package-lock.json
+!pdf-export.cjs
+!assets/
+!assets/**
 !server.cjs
 !data-utils.js
 !index.html

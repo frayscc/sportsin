@@ -1,7 +1,10 @@
 FROM node:24-bookworm-slim
 ENV NODE_ENV=production HOST=0.0.0.0 PORT=5188 DB_PATH=/data/sportsin.db
 WORKDIR /app
-COPY --chown=node:node package.json server.cjs data-utils.js index.html style.css app.js auth.js ./
+COPY package.json package-lock.json ./
+RUN npm ci --omit=dev && npm cache clean --force
+COPY --chown=node:node server.cjs data-utils.js pdf-export.cjs index.html style.css app.js auth.js ./
+COPY --chown=node:node assets ./assets
 RUN mkdir -p /data && chown node:node /data
 USER node
 VOLUME ["/data"]

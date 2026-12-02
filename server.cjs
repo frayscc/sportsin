@@ -2,6 +2,7 @@ const http=require('node:http'),fs=require('node:fs'),path=require('node:path'),
 const {promisify}=require('node:util');
 const {DatabaseSync}=require('node:sqlite');
 const {validateData}=require('./data-utils.js');
+const {createRosterPDF}=require('./pdf-export.cjs');
 const scrypt=promisify(crypto.scrypt),hash=s=>crypto.createHash('sha256').update(s).digest('hex');
 const fail=(status,message,code)=>Object.assign(new Error(message),{status,code});
 const publicUser=u=>({id:u.id,username:u.username,role:u.role,mustChangePassword:!!u.must_change});
@@ -19,7 +20,7 @@ async function createApp(options={}){
   db.prepare('INSERT INTO users VALUES(?,?,?,?,?,1)').run(crypto.randomUUID(),'admin',password,salt,'admin');
  }
  db.prepare('INSERT OR IGNORE INTO state(id,revision,data) VALUES(1,0,?)').run(JSON.stringify({students:[],events:[],registrations:{}}));
- const clients=new Map(),attempts=new Map();let passwordJobs=0;
+ const clients=new Map(),attempts=new Map();let passwordJobs=0,pdfBusy=false;
  const secure=options.secureCookies??process.env.COOKIE_SECURE==='true',expectedOrigin=options.origin||process.env.APP_ORIGIN;
  const cookieName=secure?'__Host-sportsin':'sportsin_session';
  const cookie=value=>`${cookieName}=${value}; Path=/; HttpOnly; SameSite=Strict${secure?'; Secure':''}; Max-Age=${value?43200:0}`;
@@ -63,6 +64,10 @@ async function createApp(options={}){
     db.exec('BEGIN IMMEDIATE');try{db.prepare('UPDATE users SET password=?,salt=?,must_change=0 WHERE id=?').run(password,salt,user.id);db.prepare('DELETE FROM sessions WHERE user_id=?').run(user.id);db.exec('COMMIT')}catch(e){db.exec('ROLLBACK');throw e}disconnect(user.id);return send(200,{ok:true,relogin:true},{'Set-Cookie':cookie('')});
    }
    if(user.must_change)throw fail(403,'首次登录必须修改密码','PASSWORD_CHANGE_REQUIRED');
+   if(url.pathname==='/api/export.pdf'&&req.method==='GET'){
+    if(pdfBusy)throw fail(429,'正在生成另一份PDF，请稍后重试');
+    pdfBusy=true;try{const snapshot=state(),pdf=await createRosterPDF(snapshot.data,{revision:snapshot.revision});res.writeHead(200,{'Content-Type':'application/pdf','Content-Disposition':`attachment; filename="sportsin-roster.pdf"; filename*=UTF-8''${encodeURIComponent('sportsin-运动会参赛名单.pdf')}`,'Cache-Control':'no-store','Content-Length':pdf.length});return res.end(pdf)}finally{pdfBusy=false}
+   }
    if(url.pathname==='/api/state'&&req.method==='GET')return send(200,state());
    if(url.pathname==='/api/backup/previous'&&req.method==='GET'){if(user.role!=='admin')throw fail(403,'仅管理员可恢复备份');const row=db.prepare('SELECT previous FROM state WHERE id=1').get();return send(200,{data:row.previous?JSON.parse(row.previous):null})}
    if(url.pathname==='/api/state'&&req.method==='PUT'){
