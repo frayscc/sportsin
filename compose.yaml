@@ -1,0 +1,32 @@
+services:
+  sportsin:
+    image: ${SPORTSIN_IMAGE:?Set SPORTSIN_IMAGE in .env}
+    platform: linux/amd64
+    restart: unless-stopped
+    ports:
+      - "${BIND_ADDRESS:-0.0.0.0}:${SPORTSIN_PORT:-5188}:5188"
+    environment:
+      NODE_ENV: production
+      HOST: 0.0.0.0
+      PORT: "5188"
+      DB_PATH: /data/sportsin.db
+      COOKIE_SECURE: ${COOKIE_SECURE:-false}
+      APP_ORIGIN: ${APP_ORIGIN:-}
+    volumes:
+      - sportsin_data:/data
+    init: true
+    stop_grace_period: 15s
+    read_only: true
+    tmpfs:
+      - /tmp:size=16m,noexec,nosuid
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+volumes:
+  sportsin_data:

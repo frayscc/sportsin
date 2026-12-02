@@ -1,0 +1,1 @@
+{"name":"sportsin","version":"0.2.0","private":true,"description":"支持登录与多端同步的运动会报名应用","engines":{"node":">=24"},"scripts":{"start":"node server.cjs","check":"node --check app.js && node --check auth.js && node --check data-utils.js && node --check server.cjs","test":"node --test data-utils.test.cjs server.test.cjs"}}

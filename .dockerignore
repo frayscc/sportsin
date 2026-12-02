@@ -1,0 +1,8 @@
+*
+!package.json
+!server.cjs
+!data-utils.js
+!index.html
+!style.css
+!app.js
+!auth.js
