@@ -3,7 +3,7 @@ ENV NODE_ENV=production HOST=0.0.0.0 PORT=5188 DB_PATH=/data/sportsin.db
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev && npm cache clean --force
-COPY --chown=node:node server.cjs data-utils.js pdf-export.cjs index.html style.css app.js auth.js ./
+COPY --chown=node:node server.cjs school.cjs data-utils.js pdf-export.cjs index.html style.css app.js auth.js ./
 COPY --chown=node:node assets ./assets
 RUN mkdir -p /data && chown node:node /data
 USER node

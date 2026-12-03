@@ -8,8 +8,8 @@
   },
   "scripts": {
     "start": "node server.cjs",
-    "check": "node --check app.js && node --check auth.js && node --check data-utils.js && node --check server.cjs && node --check pdf-export.cjs",
-    "test": "node --test data-utils.test.cjs server.test.cjs pdf-export.test.cjs"
+    "check": "node --check app.js && node --check auth.js && node --check data-utils.js && node --check server.cjs && node --check pdf-export.cjs && node --check school.cjs",
+    "test": "node --test data-utils.test.cjs server.test.cjs pdf-export.test.cjs school.test.cjs"
   },
   "dependencies": {
     "pdfkit": "0.21.0"

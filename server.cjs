@@ -3,6 +3,7 @@ const {promisify}=require('node:util');
 const {DatabaseSync}=require('node:sqlite');
 const {validateData}=require('./data-utils.js');
 const {createRosterPDF}=require('./pdf-export.cjs');
+const {setupSchool,schoolAPI}=require('./school.cjs');
 const scrypt=promisify(crypto.scrypt),hash=s=>crypto.createHash('sha256').update(s).digest('hex');
 const fail=(status,message,code)=>Object.assign(new Error(message),{status,code});
 const publicUser=u=>({id:u.id,username:u.username,role:u.role,mustChangePassword:!!u.must_change});
@@ -15,6 +16,7 @@ async function createApp(options={}){
  CREATE TABLE IF NOT EXISTS sessions(token_hash TEXT PRIMARY KEY,user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,csrf TEXT NOT NULL,expires INTEGER NOT NULL);
  CREATE TABLE IF NOT EXISTS state(id INTEGER PRIMARY KEY CHECK(id=1),revision INTEGER NOT NULL,data TEXT NOT NULL,previous TEXT);
  CREATE TABLE IF NOT EXISTS audit(id INTEGER PRIMARY KEY,user_id TEXT,action TEXT NOT NULL,revision INTEGER,created TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);`);
+ setupSchool(db);
  if(!db.prepare('SELECT id FROM users LIMIT 1').get()){
   const salt=crypto.randomBytes(16).toString('hex'),password=(await scrypt('admin',salt,64)).toString('hex');
   db.prepare('INSERT INTO users VALUES(?,?,?,?,?,1)').run(crypto.randomUUID(),'admin',password,salt,'admin');
@@ -64,6 +66,9 @@ async function createApp(options={}){
     db.exec('BEGIN IMMEDIATE');try{db.prepare('UPDATE users SET password=?,salt=?,must_change=0 WHERE id=?').run(password,salt,user.id);db.prepare('DELETE FROM sessions WHERE user_id=?').run(user.id);db.exec('COMMIT')}catch(e){db.exec('ROLLBACK');throw e}disconnect(user.id);return send(200,{ok:true,relogin:true},{'Set-Cookie':cookie('')});
    }
    if(user.must_change)throw fail(403,'首次登录必须修改密码','PASSWORD_CHANGE_REQUIRED');
+   if(await schoolAPI({db,user,url,method:req.method,json,derive,disconnect,send}))return;
+   // School accounts must never fall through into the legacy shared workspace.
+   if(user.role==='teacher')throw fail(403,'班级账号已开通；班级报名工作台将在下一阶段开放','CLASS_WORKSPACE_PENDING');
    if(url.pathname==='/api/export.pdf'&&req.method==='GET'){
     if(pdfBusy)throw fail(429,'正在生成另一份PDF，请稍后重试');
     pdfBusy=true;try{const snapshot=state(),pdf=await createRosterPDF(snapshot.data,{revision:snapshot.revision});res.writeHead(200,{'Content-Type':'application/pdf','Content-Disposition':`attachment; filename="sportsin-roster.pdf"; filename*=UTF-8''${encodeURIComponent('sportsin-运动会参赛名单.pdf')}`,'Cache-Control':'no-store','Content-Length':pdf.length});return res.end(pdf)}finally{pdfBusy=false}
